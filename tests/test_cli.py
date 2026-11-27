@@ -5,12 +5,6 @@ from route.cli import main
 from route.errors import RouteError
 
 
-def test_needs_depart_or_arrive():
-    with pytest.raises(SystemExit) as exit_:
-        main(["--from", "Helmond", "--to", "Tilburg"])
-    assert exit_.value.code == 2
-
-
 def test_not_both_depart_and_arrive():
     with pytest.raises(SystemExit) as exit_:
         main(["--from", "a", "--to", "b", "--depart", "today 10:00", "--arrive", "today 11:00"])

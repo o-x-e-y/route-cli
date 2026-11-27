@@ -32,7 +32,7 @@ def test_text_summary(capsys):
         "Tilburg, Stappegoor/IJsbaan  [9 min wait]",
         "   16:49-16:54  walk 5 min to Pathé Tilburg Stappegoor",
     ]
-    assert out.rstrip().splitlines()[-1].startswith("maps: https://www.google.com/maps/dir/?api=1")
+    assert out.rstrip().splitlines()[-1].startswith("maps: https://www.google.com/maps/dir/Path%C3%A9")
 
 
 def test_typed_coordinates_are_not_repeated(capsys):

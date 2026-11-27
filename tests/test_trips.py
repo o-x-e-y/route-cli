@@ -202,9 +202,16 @@ def test_resolved_places(capsys):
 
 
 def test_maps_url_carries_place_ids(capsys):
-    _, result, _, _ = run(capsys, "eindhoven-stappegoor-depart", DEPART)
+    _, result, _, _ = run(capsys, "eindhoven-stappegoor-depart", [*DEPART, "--link-now"])
     assert "origin_place_id=ChIJw6PJ3RzZxkcR6E-OfD8Td0I" in result["maps_url"]
     assert "destination_place_id=ChIJg2kuiFC-xkcR9d4ABWTtpnk" in result["maps_url"]
+
+
+def test_maps_url_opens_at_the_given_time(capsys):
+    _, depart, _, _ = run(capsys, "eindhoven-stappegoor-depart", DEPART)
+    _, arrive, _, _ = run(capsys, "stappegoor-helmond-arrive", ARRIVE)
+    assert depart["maps_url"].endswith("!6e0!7e2!8j1794670500!3e3")
+    assert arrive["maps_url"].endswith("!6e1!7e2!8j1794699000!3e3")
 
 
 def test_address_not_found(capsys):
@@ -251,3 +258,10 @@ def test_outside_googles_window_sends_nothing(capsys, when):
                     fetch=sent.append, now=NOW) == 1
     assert sent == []
     assert "7 days back and 100 days ahead" in capsys.readouterr().err
+
+
+def test_no_time_leaves_now(capsys):
+    _, result, _, sent = run(capsys, "eindhoven-stappegoor-depart", DEPART[:4])
+    assert sent[0]["departureTime"] == "2026-11-12T12:00:00+01:00"
+    assert result["depart"] == "2026-11-12T12:00:00+01:00"
+    assert result["maps_url"].startswith("https://www.google.com/maps/dir/?api=1")

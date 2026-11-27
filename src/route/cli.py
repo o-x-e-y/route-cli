@@ -9,6 +9,10 @@ from .errors import RouteError
 EPILOG = f"""\
 times: {times.FORMS}. Always local time, Europe/Amsterdam.
 --arrive plans backwards: the options arrive at or before that time.
+Without --depart or --arrive it leaves now.
+
+maps_url opens Google Maps at the --depart/--arrive time, or on "leave now"
+without one or with --link-now.
 
 places: a place name, address or station as free text, or 'lat,lng'.
 
@@ -35,16 +39,20 @@ def build_parser() -> argparse.ArgumentParser:
         epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--from", dest="origin", required=True, metavar="PLACE")
     parser.add_argument("--to", dest="destination", required=True, metavar="PLACE")
-    when = parser.add_mutually_exclusive_group(required=True)
-    when.add_argument("--depart", metavar="TIME", help="leave at or after TIME")
+    when = parser.add_mutually_exclusive_group()
+    when.add_argument("--depart", metavar="TIME", help="leave at or after TIME (default: now)")
     when.add_argument("--arrive", metavar="TIME", help="arrive at or before TIME")
     parser.add_argument("--json", action="store_true", help="JSON output, for agents")
+    parser.add_argument("--link-now", action="store_true",
+                        help="maps_url opens on 'leave now', not at --depart/--arrive")
     return parser
 
 
 def plan(args, fetch: Fetch, now: dt.datetime) -> dict:
     arrive = args.arrive is not None
-    moment = times.parse_moment(args.arrive or args.depart, now=now.date())
+    given = args.arrive or args.depart
+    moment = (times.parse_moment(given, now=now.date()) if given
+              else now.replace(second=0, microsecond=0))
     google.check_window(moment, now)
     response = fetch(google.request_body(args.origin, args.destination, moment, arrive=arrive))
 
@@ -61,9 +69,11 @@ def plan(args, fetch: Fetch, now: dt.datetime) -> dict:
         "from": origin,
         "to": destination,
         "arrive" if arrive else "depart": times.rfc3339(moment),
-        "maps_url": maps.maps_url(args.origin, args.destination,
-                                  origin_place_id=origin.get("place_id"),
-                                  destination_place_id=destination.get("place_id")),
+        "maps_url": (maps.timed_maps_url(args.origin, args.destination, moment, arrive=arrive)
+                     if given and not args.link_now else
+                     maps.maps_url(args.origin, args.destination,
+                                   origin_place_id=origin.get("place_id"),
+                                   destination_place_id=destination.get("place_id"))),
         "options": found,
     }
 

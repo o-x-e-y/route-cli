@@ -192,8 +192,8 @@ https://www.google.com/maps/dir/?api=1&origin=<urlencoded>&destination=<urlencod
   is known (more precise than text).
 - **Limitation:** Maps URLs have no departure/arrival time parameter, so the
   link opens with "leave now" and the user sets the time in Maps. There
-  are undocumented `data=!4m...` parameters that do encode a time. Don't
-  use them unless they turn out to be stable.
+  are undocumented `data=!4m...` parameters that do encode a time.
+  `maps_url` uses them when a time is given (checked on phone and desktop on 2026-11-27).
 - The link is the same for every option of a query (Maps picks its own
   route), so returning it once per query is fine.
 - The agent can put this link in the calendar event description.

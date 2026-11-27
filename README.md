@@ -21,8 +21,9 @@ route --from "Pathé Tilburg Stappegoor" --to Helmond --arrive "2026-11-14 23:30
 | `--depart TIME` | options leaving at or after TIME |
 | `--arrive TIME` | options arriving at or before TIME. Plans **backwards** from a fixed time: use it when something starts at T (a film, a shift), or for the last train home |
 | `--json` | JSON output. Use this. Without it you get a short text summary |
+| `--link-now` | `maps_url` opens on "leave now" instead of at the given time |
 
-Exactly one of `--depart` / `--arrive`. TIME is local time
+At most one of `--depart` / `--arrive`; with neither it leaves now. TIME is local time
 (Europe/Amsterdam) as `'DATE HH:MM'`, with DATE as `YYYY-MM-DD`, `MM-DD`,
 `DD` (the next such date), `today`, `tomorrow` or `+N` days. Google only
 plans from 7 days back to 100 days ahead.
@@ -40,7 +41,7 @@ matters rather than scanning many times.
   "to": {"query": "Pathé Tilburg Stappegoor", "lat": 51.539557, "lng": 5.075946,
          "place_id": "ChIJg2kuiFC-xkcR9d4ABWTtpnk", "types": ["establishment", "movie_theater", "point_of_interest"]},
   "depart": "2026-11-14T15:35:00+01:00",
-  "maps_url": "https://www.google.com/maps/dir/?api=1&origin=...&destination=...&travelmode=transit&...",
+  "maps_url": "https://www.google.com/maps/dir/Path%C3%A9%20Eindhoven/Path%C3%A9%20Tilburg%20Stappegoor/data=!4m6!4m5!2m3!6e0!7e2!8j1794670500!3e3",
   "options": [
     {
       "depart": "2026-11-14T15:41:00+01:00",
@@ -101,8 +102,11 @@ matters rather than scanning many times.
   are rounded up, so an option can leave a minute before the `--depart`
   time.
 - `maps_url` opens the route in Google Maps (phone or desktop). It's the
-  same link for every option, and Maps opens it on "leave now", so the time
-  has to be set in Maps. It's useful in a calendar event description.
+  same link for every option. It opens at the given time (arrive by for
+  `--arrive`, depart at for `--depart`), which is what a calendar event
+  for a planned trip wants. That link uses an undocumented Maps URL format
+  and can't carry place IDs. Without a time, or with `--link-now`, it's the
+  documented link with place IDs, which opens on "leave now".
 
 ## Errors
 

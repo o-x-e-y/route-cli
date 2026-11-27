@@ -1,4 +1,5 @@
-from urllib.parse import urlencode
+import datetime as dt
+from urllib.parse import quote, urlencode
 
 from .places import latlng
 
@@ -19,3 +20,13 @@ def maps_url(origin: str, destination: str, *, origin_place_id: str | None = Non
     if destination_place_id:
         params["destination_place_id"] = destination_place_id
     return "https://www.google.com/maps/dir/?" + urlencode(params)
+
+
+def timed_maps_url(origin: str, destination: str, moment: dt.datetime, *, arrive: bool) -> str:
+    """A Maps link that opens at the planned time. The `data=` part is
+    undocumented: `6e1` is arrive by, `6e0` depart at, and `8j` is the local
+    wall-clock time written as if it were UTC. It can't carry place IDs."""
+    seconds = int(moment.replace(tzinfo=dt.UTC).timestamp())
+    return (f"https://www.google.com/maps/dir/{quote(_param(origin), safe='')}"
+            f"/{quote(_param(destination), safe='')}"
+            f"/data=!4m6!4m5!2m3!6e{1 if arrive else 0}!7e2!8j{seconds}!3e3")
