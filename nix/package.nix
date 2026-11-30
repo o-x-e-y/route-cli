@@ -17,7 +17,7 @@ python3Packages.buildPythonApplication {
   pythonImportsCheck = [ "route" ];
 
   meta = {
-    description = "Public transport routes in the Netherlands, door to door, for agents";
+    description = "Door-to-door public transport options in the Netherlands, for scripts and AI assistants";
     license = lib.licenses.mit;
     mainProgram = "route";
     platforms = lib.platforms.all;

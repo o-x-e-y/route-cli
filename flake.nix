@@ -1,5 +1,5 @@
 {
-  description = "Public transport routes in the Netherlands, door to door, for agents";
+  description = "Door-to-door public transport options in the Netherlands, for scripts and AI assistants";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

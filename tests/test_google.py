@@ -12,6 +12,7 @@ def failing(code, body=b""):
     def urlopen(request, timeout):
         urlopen.calls += 1
         raise urllib.error.HTTPError(google.URL, code, "reason", {}, io.BytesIO(body))
+
     urlopen.calls = 0
     return urlopen
 

@@ -10,8 +10,10 @@ DEFAULT_LIMIT_DAYS = 7
 def google_key() -> str:
     name = os.environ.get("ROUTE_GOOGLE_KEY_FILE")
     if not name:
-        raise RouteError("no Google Maps key: set $ROUTE_GOOGLE_KEY_FILE to the file holding it "
-                         "(programs.route.keyFile in home-manager)")
+        raise RouteError(
+            "no Google Maps key: set $ROUTE_GOOGLE_KEY_FILE to the file holding it "
+            "(programs.route.keyFile in home-manager)"
+        )
     path = Path(name)
     try:
         key = path.read_text().strip()
@@ -26,8 +28,10 @@ def google_key() -> str:
 
 def limit() -> tuple[int, int]:
     """At most this many Google requests in this many days."""
-    return (_count("ROUTE_MAX_REQUESTS", DEFAULT_MAX_REQUESTS),
-            _count("ROUTE_LIMIT_DAYS", DEFAULT_LIMIT_DAYS))
+    return (
+        _count("ROUTE_MAX_REQUESTS", DEFAULT_MAX_REQUESTS),
+        _count("ROUTE_LIMIT_DAYS", DEFAULT_LIMIT_DAYS),
+    )
 
 
 def _count(name: str, default: int) -> int:

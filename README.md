@@ -1,12 +1,12 @@
 # route
 
-Public transport options in the Netherlands, door to door: **from X to Y,
-leaving at or arriving by T, what are the options?** Train, bus, tram, metro
-and the walks in between, in one answer, from Google's timetables.
-
-It plans trips in advance. It gives no platforms, live delays or
-disruptions, and it doesn't check whether a trip fits your schedule: you do
-that with its output.
+**Door-to-door public transport in the Netherlands, in one answer.** Give
+`route` two places and a time to leave or arrive by. It returns the options:
+trains, buses, trams and metros, with the walks between them, transfers and a
+Google Maps link. The timetables come from Google. `--arrive` plans backwards
+from a fixed time, such as a film, a shift or the last train home. The JSON
+output is made for scripts and AI assistants. It plans ahead: no platforms or
+live delays. You need your own Google Maps API key.
 
 ```sh
 route --from "Pathé Eindhoven" --to "Pathé Tilburg Stappegoor" --depart "2026-11-14 15:35" --json

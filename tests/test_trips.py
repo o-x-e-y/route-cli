@@ -10,8 +10,14 @@ from route.times import TZ
 FIXTURES = Path(__file__).parent / "fixtures"
 NOW = dt.datetime(2026, 11, 12, 12, 0, tzinfo=TZ)
 
-DEPART = ["--from", "Pathé Eindhoven", "--to", "Pathé Tilburg Stappegoor",
-          "--depart", "2026-11-14 15:35"]
+DEPART = [
+    "--from",
+    "Pathé Eindhoven",
+    "--to",
+    "Pathé Tilburg Stappegoor",
+    "--depart",
+    "2026-11-14 15:35",
+]
 ARRIVE = ["--from", "Pathé Tilburg Stappegoor", "--to", "Helmond", "--arrive", "2026-11-14 23:30"]
 
 
@@ -30,14 +36,16 @@ def run(capsys, fixture, argv):
 
 def test_depart_request(capsys):
     *_, sent = run(capsys, "eindhoven-stappegoor-depart", DEPART)
-    assert sent == [{
-        "origin": {"address": "Pathé Eindhoven"},
-        "destination": {"address": "Pathé Tilburg Stappegoor"},
-        "travelMode": "TRANSIT",
-        "departureTime": "2026-11-14T15:35:00+01:00",
-        "computeAlternativeRoutes": True,
-        "languageCode": "nl",
-    }]
+    assert sent == [
+        {
+            "origin": {"address": "Pathé Eindhoven"},
+            "destination": {"address": "Pathé Tilburg Stappegoor"},
+            "travelMode": "TRANSIT",
+            "departureTime": "2026-11-14T15:35:00+01:00",
+            "computeAlternativeRoutes": True,
+            "languageCode": "nl",
+        }
+    ]
 
 
 def test_arrive_request(capsys):
@@ -61,24 +69,53 @@ def test_depart_options(capsys):
         "transfers": 1,
         "tightest_transfer_min": 9,
         "legs": [
-            {"mode": "walk", "from": "Pathé Eindhoven", "to": "Eindhoven Centraal",
-             "depart": "2026-11-14T15:41:00+01:00", "arrive": "2026-11-14T15:51:00+01:00",
-             "duration_min": 10},
-            {"mode": "train", "line": "Sprinter", "headsign": "Tilburg Universiteit",
-             "operator": "Nederlandse Spoorwegen", "from": "Eindhoven Centraal", "to": "Tilburg",
-             "depart": "2026-11-14T15:51:00+01:00", "arrive": "2026-11-14T16:20:00+01:00",
-             "duration_min": 29},
-            {"mode": "walk", "from": "Tilburg", "to": "Tilburg, Centraal Station",
-             "depart": "2026-11-14T16:20:00+01:00", "arrive": "2026-11-14T16:25:00+01:00",
-             "duration_min": 5},
-            {"mode": "bus", "line": "1", "headsign": "ETZ Elisabeth", "operator": "Bravo (Arriva)",
-             "from": "Tilburg, Centraal Station", "to": "Tilburg, Stappegoor/IJsbaan",
-             "depart": "2026-11-14T16:34:00+01:00", "arrive": "2026-11-14T16:49:00+01:00",
-             "duration_min": 15, "wait_min": 9},
-            {"mode": "walk", "from": "Tilburg, Stappegoor/IJsbaan",
-             "to": "Pathé Tilburg Stappegoor",
-             "depart": "2026-11-14T16:49:00+01:00", "arrive": "2026-11-14T16:54:00+01:00",
-             "duration_min": 5},
+            {
+                "mode": "walk",
+                "from": "Pathé Eindhoven",
+                "to": "Eindhoven Centraal",
+                "depart": "2026-11-14T15:41:00+01:00",
+                "arrive": "2026-11-14T15:51:00+01:00",
+                "duration_min": 10,
+            },
+            {
+                "mode": "train",
+                "line": "Sprinter",
+                "headsign": "Tilburg Universiteit",
+                "operator": "Nederlandse Spoorwegen",
+                "from": "Eindhoven Centraal",
+                "to": "Tilburg",
+                "depart": "2026-11-14T15:51:00+01:00",
+                "arrive": "2026-11-14T16:20:00+01:00",
+                "duration_min": 29,
+            },
+            {
+                "mode": "walk",
+                "from": "Tilburg",
+                "to": "Tilburg, Centraal Station",
+                "depart": "2026-11-14T16:20:00+01:00",
+                "arrive": "2026-11-14T16:25:00+01:00",
+                "duration_min": 5,
+            },
+            {
+                "mode": "bus",
+                "line": "1",
+                "headsign": "ETZ Elisabeth",
+                "operator": "Bravo (Arriva)",
+                "from": "Tilburg, Centraal Station",
+                "to": "Tilburg, Stappegoor/IJsbaan",
+                "depart": "2026-11-14T16:34:00+01:00",
+                "arrive": "2026-11-14T16:49:00+01:00",
+                "duration_min": 15,
+                "wait_min": 9,
+            },
+            {
+                "mode": "walk",
+                "from": "Tilburg, Stappegoor/IJsbaan",
+                "to": "Pathé Tilburg Stappegoor",
+                "depart": "2026-11-14T16:49:00+01:00",
+                "arrive": "2026-11-14T16:54:00+01:00",
+                "duration_min": 5,
+            },
         ],
     }
 
@@ -88,7 +125,9 @@ def test_dominated_options_are_dropped(capsys):
     raw = json.loads((FIXTURES / "eindhoven-stappegoor-depart.json").read_text())
     assert len(raw["routes"]) == 6
     assert [(o["depart"][11:16], o["arrive"][11:16]) for o in result["options"]] == [
-        ("15:41", "16:54"), ("16:04", "17:09")]
+        ("15:41", "16:54"),
+        ("16:04", "17:09"),
+    ]
 
 
 def test_walking_beats_waiting(capsys):
@@ -108,17 +147,23 @@ def test_waits_and_tight_transfers(capsys):
 
 
 def test_no_transfer_no_tightest(capsys):
-    _, result, _, _ = run(capsys, "latlng-walk-only",
-                          ["--from", "51.4794,5.6570", "--to", "Pathé Helmond",
-                           "--depart", "2026-11-14 10:00"])
+    _, result, _, _ = run(
+        capsys,
+        "latlng-walk-only",
+        ["--from", "51.4794,5.6570", "--to", "Pathé Helmond", "--depart", "2026-11-14 10:00"],
+    )
     assert result["options"][0]["wait_min"] == 0
     assert "tightest_transfer_min" not in result["options"][0]
 
 
 def option(depart, arrive, transfers, *waits):
     legs = [{"mode": "train"}] + [{"mode": "train", "wait_min": w} for w in waits]
-    return {"depart": f"2026-11-14T{depart}:00+01:00", "arrive": f"2026-11-14T{arrive}:00+01:00",
-            "transfers": transfers, "legs": legs}
+    return {
+        "depart": f"2026-11-14T{depart}:00+01:00",
+        "arrive": f"2026-11-14T{arrive}:00+01:00",
+        "transfers": transfers,
+        "legs": legs,
+    }
 
 
 def test_a_tight_transfer_counts_against_an_option():
@@ -153,8 +198,10 @@ def test_same_station_transfer_has_no_walk(capsys):
 
 
 def test_durations_add_up(capsys):
-    for fixture, argv in (("eindhoven-stappegoor-depart", DEPART),
-                          ("stappegoor-helmond-arrive", ARRIVE)):
+    for fixture, argv in (
+        ("eindhoven-stappegoor-depart", DEPART),
+        ("stappegoor-helmond-arrive", ARRIVE),
+    ):
         _, result, _, _ = run(capsys, fixture, argv)
         for option in result["options"]:
             start = dt.datetime.fromisoformat(option["depart"])
@@ -165,27 +212,49 @@ def test_durations_add_up(capsys):
 
 
 def test_ride_wait_and_walk_add_up(capsys):
-    for fixture, argv in (("eindhoven-stappegoor-depart", DEPART),
-                          ("stappegoor-helmond-arrive", ARRIVE)):
+    for fixture, argv in (
+        ("eindhoven-stappegoor-depart", DEPART),
+        ("stappegoor-helmond-arrive", ARRIVE),
+    ):
         _, result, _, _ = run(capsys, fixture, argv)
         for option in result["options"]:
-            assert (option["ride_min"] + option["wait_min"] + option["walk_min"]
-                    == option["duration_min"])
+            assert (
+                option["ride_min"] + option["wait_min"] + option["walk_min"]
+                == option["duration_min"]
+            )
 
 
 def test_a_rounded_up_walk_stops_at_the_next_departure():
     def ride(depart, arrive):
         stop = {"name": "X", "location": {"latLng": {"latitude": 0, "longitude": 0}}}
-        return {"travelMode": "TRANSIT", "transitDetails": {
-            "stopDetails": {"departureStop": stop, "arrivalStop": stop,
-                            "departureTime": depart, "arrivalTime": arrive},
-            "transitLine": {"nameShort": "1", "vehicle": {"type": "BUS"}}}}
+        return {
+            "travelMode": "TRANSIT",
+            "transitDetails": {
+                "stopDetails": {
+                    "departureStop": stop,
+                    "arrivalStop": stop,
+                    "departureTime": depart,
+                    "arrivalTime": arrive,
+                },
+                "transitLine": {"nameShort": "1", "vehicle": {"type": "BUS"}},
+            },
+        }
 
-    response = {"routes": [{"legs": [{"steps": [
-        ride("2026-11-14T10:00:00Z", "2026-11-14T10:10:00Z"),
-        {"travelMode": "WALK", "staticDuration": "61s"},
-        ride("2026-11-14T10:11:00Z", "2026-11-14T10:20:00Z"),
-    ]}]}]}
+    response = {
+        "routes": [
+            {
+                "legs": [
+                    {
+                        "steps": [
+                            ride("2026-11-14T10:00:00Z", "2026-11-14T10:10:00Z"),
+                            {"travelMode": "WALK", "staticDuration": "61s"},
+                            ride("2026-11-14T10:11:00Z", "2026-11-14T10:20:00Z"),
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
     [option] = trips.options(response, "a", "b", NOW, arrive=False)
     walk = option["legs"][1]
     assert (walk["arrive"], walk["duration_min"]) == ("2026-11-14T11:11:00+01:00", 1)
@@ -195,9 +264,13 @@ def test_a_rounded_up_walk_stops_at_the_next_departure():
 
 def test_resolved_places(capsys):
     _, result, _, _ = run(capsys, "stappegoor-helmond-arrive", ARRIVE)
-    assert result["from"] == {"query": "Pathé Tilburg Stappegoor", "lat": 51.539557,
-                              "lng": 5.075946, "place_id": "ChIJg2kuiFC-xkcR9d4ABWTtpnk",
-                              "types": ["establishment", "movie_theater", "point_of_interest"]}
+    assert result["from"] == {
+        "query": "Pathé Tilburg Stappegoor",
+        "lat": 51.539557,
+        "lng": 5.075946,
+        "place_id": "ChIJg2kuiFC-xkcR9d4ABWTtpnk",
+        "types": ["establishment", "movie_theater", "point_of_interest"],
+    }
     assert result["to"]["types"] == ["locality", "political"]
 
 
@@ -215,31 +288,48 @@ def test_maps_url_opens_at_the_given_time(capsys):
 
 
 def test_address_not_found(capsys):
-    code, result, err, _ = run(capsys, "address-not-found",
-                               ["--from", "Xyzzyqplaats Nergensstraat 9999", "--to", "Helmond",
-                                "--depart", "2026-11-14 15:35"])
+    code, result, err, _ = run(
+        capsys,
+        "address-not-found",
+        [
+            "--from",
+            "Xyzzyqplaats Nergensstraat 9999",
+            "--to",
+            "Helmond",
+            "--depart",
+            "2026-11-14 15:35",
+        ],
+    )
     assert (code, result) == (1, None)
-    assert err == ("route: Google could not find --from 'Xyzzyqplaats Nergensstraat 9999': "
-                   "Address not found.\n")
+    assert err == (
+        "route: Google could not find --from 'Xyzzyqplaats Nergensstraat 9999': "
+        "Address not found.\n"
+    )
 
 
 def test_walk_only_starts_at_the_asked_time(capsys):
-    _, result, _, sent = run(capsys, "latlng-walk-only",
-                             ["--from", "51.4794,5.6570", "--to", "Pathé Helmond",
-                              "--depart", "2026-11-14 10:00"])
-    assert sent[0]["origin"] == {"location": {"latLng": {"latitude": 51.4794,
-                                                         "longitude": 5.657}}}
+    _, result, _, sent = run(
+        capsys,
+        "latlng-walk-only",
+        ["--from", "51.4794,5.6570", "--to", "Pathé Helmond", "--depart", "2026-11-14 10:00"],
+    )
+    assert sent[0]["origin"] == {"location": {"latLng": {"latitude": 51.4794, "longitude": 5.657}}}
     assert result["from"] == {"query": "51.4794,5.6570", "lat": 51.4794, "lng": 5.657}
     [option] = result["options"]
     assert (option["depart"], option["arrive"], option["transfers"]) == (
-        "2026-11-14T10:00:00+01:00", "2026-11-14T10:08:00+01:00", 0)
+        "2026-11-14T10:00:00+01:00",
+        "2026-11-14T10:08:00+01:00",
+        0,
+    )
     assert [leg["mode"] for leg in option["legs"]] == ["walk"]
 
 
 def test_walk_only_arrive_counts_back(capsys):
-    _, result, _, _ = run(capsys, "latlng-walk-only",
-                          ["--from", "51.4794,5.6570", "--to", "Pathé Helmond",
-                           "--arrive", "2026-11-14 10:00"])
+    _, result, _, _ = run(
+        capsys,
+        "latlng-walk-only",
+        ["--from", "51.4794,5.6570", "--to", "Pathé Helmond", "--arrive", "2026-11-14 10:00"],
+    )
     assert result["options"][0]["depart"] == "2026-11-14T09:52:00+01:00"
 
 
@@ -254,8 +344,7 @@ def test_no_routes(capsys):
 @pytest.mark.parametrize("when", ["2027-02-21 10:00", "2026-11-04 10:00"])
 def test_outside_googles_window_sends_nothing(capsys, when):
     sent = []
-    assert cli.main(["--from", "a", "--to", "b", "--depart", when],
-                    fetch=sent.append, now=NOW) == 1
+    assert cli.main(["--from", "a", "--to", "b", "--depart", when], fetch=sent.append, now=NOW) == 1
     assert sent == []
     assert "7 days back and 100 days ahead" in capsys.readouterr().err
 

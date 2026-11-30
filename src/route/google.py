@@ -8,15 +8,17 @@ from .errors import RouteError
 
 URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 
-FIELD_MASK = ",".join([
-    "routes.duration",
-    "routes.legs.startLocation",
-    "routes.legs.endLocation",
-    "routes.legs.steps.travelMode",
-    "routes.legs.steps.staticDuration",
-    "routes.legs.steps.transitDetails",
-    "geocodingResults",
-])
+FIELD_MASK = ",".join(
+    [
+        "routes.duration",
+        "routes.legs.startLocation",
+        "routes.legs.endLocation",
+        "routes.legs.steps.travelMode",
+        "routes.legs.steps.staticDuration",
+        "routes.legs.steps.transitDetails",
+        "geocodingResults",
+    ]
+)
 
 # What Google's transit timetables cover, per the Routes docs.
 PAST = dt.timedelta(days=7)
@@ -36,15 +38,23 @@ def request_body(origin: str, destination: str, moment: dt.datetime, *, arrive: 
 
 def check_window(moment: dt.datetime, now: dt.datetime) -> None:
     if not now - PAST <= moment <= now + FUTURE:
-        raise RouteError(f"{times.rfc3339(moment)} is outside what Google plans: "
-                         "at most 7 days back and 100 days ahead")
+        raise RouteError(
+            f"{times.rfc3339(moment)} is outside what Google plans: "
+            "at most 7 days back and 100 days ahead"
+        )
 
 
 def compute_routes(key: str, body: dict) -> dict:
     request = urllib.request.Request(
-        URL, data=json.dumps(body).encode(), method="POST",
-        headers={"Content-Type": "application/json", "X-Goog-Api-Key": key,
-                 "X-Goog-FieldMask": FIELD_MASK})
+        URL,
+        data=json.dumps(body).encode(),
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": key,
+            "X-Goog-FieldMask": FIELD_MASK,
+        },
+    )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             return json.load(response)
