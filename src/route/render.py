@@ -17,16 +17,17 @@ def as_text(result: dict) -> str:
     lines = [
         f"from: {_place(result['from'])}",
         f"to:   {_place(result['to'])}",
-        f"{'arrive by' if when == 'arrive' else 'depart after'} "
-        f"{asked:%a %Y-%m-%d %H:%M}",
+        f"{'arrive by' if when == 'arrive' else 'depart after'} {asked:%a %Y-%m-%d %H:%M}",
     ]
     for n, option in enumerate(result["options"], 1):
         transfers = option["transfers"]
-        split = (f"{option['ride_min']} ride, {option['wait_min']} wait, "
-                 f"{option['walk_min']} walk")
-        lines += ["", f"{n}. {_time(option['depart'], asked)} → {_time(option['arrive'], asked)}  "
-                      f"{option['duration_min']} min ({split}), {transfers} "
-                      f"transfer{'' if transfers == 1 else 's'}"]
+        split = f"{option['ride_min']} ride, {option['wait_min']} wait, {option['walk_min']} walk"
+        lines += [
+            "",
+            f"{n}. {_time(option['depart'], asked)} → {_time(option['arrive'], asked)}  "
+            f"{option['duration_min']} min ({split}), {transfers} "
+            f"transfer{'' if transfers == 1 else 's'}",
+        ]
         lines += [f"   {_leg(leg, asked)}" for leg in option["legs"]]
     lines += ["", f"maps: {result['maps_url']}"]
     return "\n".join(lines)

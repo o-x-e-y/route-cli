@@ -35,45 +35,64 @@ Fetch = Callable[[dict], dict]
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="route", description="Public transport options in the Netherlands, door to door.",
-        epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter)
+        prog="route",
+        description="Public transport options in the Netherlands, door to door.",
+        epilog=EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument("--from", dest="origin", required=True, metavar="PLACE")
     parser.add_argument("--to", dest="destination", required=True, metavar="PLACE")
     when = parser.add_mutually_exclusive_group()
     when.add_argument("--depart", metavar="TIME", help="leave at or after TIME (default: now)")
     when.add_argument("--arrive", metavar="TIME", help="arrive at or before TIME")
     parser.add_argument("--json", action="store_true", help="JSON output, for agents")
-    parser.add_argument("--link-now", action="store_true",
-                        help="maps_url opens on 'leave now', not at --depart/--arrive")
+    parser.add_argument(
+        "--link-now",
+        action="store_true",
+        help="maps_url opens on 'leave now', not at --depart/--arrive",
+    )
     return parser
 
 
 def plan(args, fetch: Fetch, now: dt.datetime) -> dict:
     arrive = args.arrive is not None
     given = args.arrive or args.depart
-    moment = (times.parse_moment(given, now=now.date()) if given
-              else now.replace(second=0, microsecond=0))
+    moment = (
+        times.parse_moment(given, now=now.date()) if given else now.replace(second=0, microsecond=0)
+    )
     google.check_window(moment, now)
     response = fetch(google.request_body(args.origin, args.destination, moment, arrive=arrive))
 
     first = (response.get("routes") or [{}])[0].get("legs") or [{}]
-    origin = trips.resolved(response, "origin", args.origin,
-                            _typed(args.origin) or first[0].get("startLocation"))
-    destination = trips.resolved(response, "destination", args.destination,
-                                 _typed(args.destination) or first[-1].get("endLocation"))
+    origin = trips.resolved(
+        response, "origin", args.origin, _typed(args.origin) or first[0].get("startLocation")
+    )
+    destination = trips.resolved(
+        response,
+        "destination",
+        args.destination,
+        _typed(args.destination) or first[-1].get("endLocation"),
+    )
     found = trips.options(response, args.origin, args.destination, moment, arrive=arrive)
     if not found:
-        raise RouteError(f"Google found no public transport route from {args.origin!r} "
-                         f"to {args.destination!r} around {times.rfc3339(moment)}")
+        raise RouteError(
+            f"Google found no public transport route from {args.origin!r} "
+            f"to {args.destination!r} around {times.rfc3339(moment)}"
+        )
     return {
         "from": origin,
         "to": destination,
         "arrive" if arrive else "depart": times.rfc3339(moment),
-        "maps_url": (maps.timed_maps_url(args.origin, args.destination, moment, arrive=arrive)
-                     if given and not args.link_now else
-                     maps.maps_url(args.origin, args.destination,
-                                   origin_place_id=origin.get("place_id"),
-                                   destination_place_id=destination.get("place_id"))),
+        "maps_url": (
+            maps.timed_maps_url(args.origin, args.destination, moment, arrive=arrive)
+            if given and not args.link_now
+            else maps.maps_url(
+                args.origin,
+                args.destination,
+                origin_place_id=origin.get("place_id"),
+                destination_place_id=destination.get("place_id"),
+            )
+        ),
         "options": found,
     }
 
@@ -86,8 +105,7 @@ def _typed(text: str) -> dict | None:
 def _google(body: dict) -> dict:
     key = config.google_key()
     max_requests, days = config.limit()
-    usage.spend(config.state_dir() / "requests.json", max_requests, days,
-                dt.datetime.now(dt.UTC))
+    usage.spend(config.state_dir() / "requests.json", max_requests, days, dt.datetime.now(dt.UTC))
     return google.compute_routes(key, body)
 
 

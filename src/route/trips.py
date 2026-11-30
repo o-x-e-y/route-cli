@@ -18,10 +18,18 @@ from .errors import RouteError
 from .times import TZ
 
 MODES = {
-    "RAIL": "train", "HEAVY_RAIL": "train", "COMMUTER_TRAIN": "train",
-    "HIGH_SPEED_TRAIN": "train", "LONG_DISTANCE_TRAIN": "train",
-    "BUS": "bus", "INTERCITY_BUS": "bus", "TROLLEYBUS": "bus",
-    "TRAM": "tram", "SUBWAY": "metro", "METRO_RAIL": "metro", "FERRY": "ferry",
+    "RAIL": "train",
+    "HEAVY_RAIL": "train",
+    "COMMUTER_TRAIN": "train",
+    "HIGH_SPEED_TRAIN": "train",
+    "LONG_DISTANCE_TRAIN": "train",
+    "BUS": "bus",
+    "INTERCITY_BUS": "bus",
+    "TROLLEYBUS": "bus",
+    "TRAM": "tram",
+    "SUBWAY": "metro",
+    "METRO_RAIL": "metro",
+    "FERRY": "ferry",
 }
 
 TIGHT_TRANSFER_MIN = 5
@@ -33,8 +41,9 @@ def resolved(response: dict, side: str, query: str, location: dict | None) -> di
     status = geocoded.get("geocoderStatus", {})
     if status.get("code"):
         flag = "--from" if side == "origin" else "--to"
-        raise RouteError(f"Google could not find {flag} {query!r}: "
-                         f"{status.get('message', 'no match')}")
+        raise RouteError(
+            f"Google could not find {flag} {query!r}: {status.get('message', 'no match')}"
+        )
     place = {"query": query}
     if location:
         place["lat"] = round(location["latLng"]["latitude"], 6)
@@ -45,19 +54,26 @@ def resolved(response: dict, side: str, query: str, location: dict | None) -> di
     return place
 
 
-def options(response: dict, origin: str, destination: str, moment: dt.datetime, *,
-            arrive: bool) -> list[dict]:
-    found = [_option(route, origin, destination, moment, arrive)
-             for route in response.get("routes", [])]
+def options(
+    response: dict, origin: str, destination: str, moment: dt.datetime, *, arrive: bool
+) -> list[dict]:
+    found = [
+        _option(route, origin, destination, moment, arrive) for route in response.get("routes", [])
+    ]
     kept = [o for o in found if not any(_beats(other, o) for other in found)]
     return sorted(_unique(kept), key=lambda o: (o["depart"], o["arrive"]))
 
 
 def _cost(option):
-    tight = sum(1 for leg in option["legs"] if leg.get("wait_min", TIGHT_TRANSFER_MIN)
-                < TIGHT_TRANSFER_MIN)
-    return (-dt.datetime.fromisoformat(option["depart"]).timestamp(),
-            dt.datetime.fromisoformat(option["arrive"]).timestamp(), option["transfers"], tight)
+    tight = sum(
+        1 for leg in option["legs"] if leg.get("wait_min", TIGHT_TRANSFER_MIN) < TIGHT_TRANSFER_MIN
+    )
+    return (
+        -dt.datetime.fromisoformat(option["depart"]).timestamp(),
+        dt.datetime.fromisoformat(option["arrive"]).timestamp(),
+        option["transfers"],
+        tight,
+    )
 
 
 def _beats(a, b):
@@ -76,8 +92,9 @@ def _option(route, origin, destination, moment, arrive):
     legs = _group(steps)
     rides = [leg for leg in legs if leg["mode"] != "walk"]
     if rides:
-        cursor = rides[0]["depart"] - sum((leg["duration"] for leg in legs[:legs.index(rides[0])]),
-                                          dt.timedelta())
+        cursor = rides[0]["depart"] - sum(
+            (leg["duration"] for leg in legs[: legs.index(rides[0])]), dt.timedelta()
+        )
     else:
         total = dt.timedelta(minutes=_minutes(_seconds(route.get("duration"))))
         cursor = moment - total if arrive else moment
@@ -97,8 +114,11 @@ def _option(route, origin, destination, moment, arrive):
     waits = [_span(dt.timedelta(), leg["wait"]) for leg in legs if "wait" in leg]
 
     def total(mode_is_walk):
-        return sum(_span(leg["depart"], leg["arrive"]) for leg in legs
-                   if (leg["mode"] == "walk") == mode_is_walk)
+        return sum(
+            _span(leg["depart"], leg["arrive"])
+            for leg in legs
+            if (leg["mode"] == "walk") == mode_is_walk
+        )
 
     option = {
         "depart": _iso(depart),

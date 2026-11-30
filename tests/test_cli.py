@@ -16,7 +16,6 @@ def test_bad_time_is_reported(capsys):
     assert capsys.readouterr().err.startswith("route: bad time 'soon'")
 
 
-
 def test_key_is_read_and_stripped(monkeypatch, tmp_path):
     (tmp_path / "key").write_text("abc123\n")
     monkeypatch.setenv("ROUTE_GOOGLE_KEY_FILE", str(tmp_path / "key"))

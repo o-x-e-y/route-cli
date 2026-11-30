@@ -16,9 +16,18 @@ def text(capsys, fixture, argv):
 
 
 def test_text_summary(capsys):
-    out = text(capsys, "eindhoven-stappegoor-depart",
-               ["--from", "Pathé Eindhoven", "--to", "Pathé Tilburg Stappegoor",
-                "--depart", "2026-11-14 15:35"])
+    out = text(
+        capsys,
+        "eindhoven-stappegoor-depart",
+        [
+            "--from",
+            "Pathé Eindhoven",
+            "--to",
+            "Pathé Tilburg Stappegoor",
+            "--depart",
+            "2026-11-14 15:35",
+        ],
+    )
     assert out.splitlines()[:10] == [
         "from: Pathé Eindhoven (51.440527,5.480802; movie_theater)",
         "to:   Pathé Tilburg Stappegoor (51.539557,5.075946; movie_theater)",
@@ -32,28 +41,38 @@ def test_text_summary(capsys):
         "Tilburg, Stappegoor/IJsbaan  [9 min wait]",
         "   16:49-16:54  walk 5 min to Pathé Tilburg Stappegoor",
     ]
-    assert out.rstrip().splitlines()[-1].startswith("maps: https://www.google.com/maps/dir/Path%C3%A9")
+    assert (
+        out.rstrip().splitlines()[-1].startswith("maps: https://www.google.com/maps/dir/Path%C3%A9")
+    )
 
 
 def test_typed_coordinates_are_not_repeated(capsys):
-    out = text(capsys, "latlng-walk-only",
-               ["--from", "51.4794,5.6570", "--to", "Pathé Helmond",
-                "--depart", "2026-11-14 10:00"])
+    out = text(
+        capsys,
+        "latlng-walk-only",
+        ["--from", "51.4794,5.6570", "--to", "Pathé Helmond", "--depart", "2026-11-14 10:00"],
+    )
     assert out.splitlines()[0] == "from: 51.4794,5.6570"
     assert "0 transfers" in out
 
 
 def test_tight_transfer_is_marked(capsys):
-    out = text(capsys, "stappegoor-helmond-arrive",
-               ["--from", "Pathé Tilburg Stappegoor", "--to", "Helmond",
-                "--arrive", "2026-11-14 23:30"])
+    out = text(
+        capsys,
+        "stappegoor-helmond-arrive",
+        ["--from", "Pathé Tilburg Stappegoor", "--to", "Helmond", "--arrive", "2026-11-14 23:30"],
+    )
     assert "2. 22:15 → 23:28  73 min (42 ride, 12 wait, 19 walk), 2 transfers" in out
-    assert ("   23:19-23:28  train Intercity (to Venlo): Eindhoven Centraal → Helmond  "
-            "[2 min wait, tight]") in out
+    assert (
+        "   23:19-23:28  train Intercity (to Venlo): Eindhoven Centraal → Helmond  "
+        "[2 min wait, tight]"
+    ) in out
 
 
 def test_next_day_is_marked(capsys):
-    out = text(capsys, "latlng-walk-only",
-               ["--from", "51.4794,5.6570", "--to", "Pathé Helmond",
-                "--arrive", "2026-11-15 00:03"])
+    out = text(
+        capsys,
+        "latlng-walk-only",
+        ["--from", "51.4794,5.6570", "--to", "Pathé Helmond", "--arrive", "2026-11-15 00:03"],
+    )
     assert "1. 23:55 (-1d) → 00:03  8 min" in out

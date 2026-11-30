@@ -24,8 +24,10 @@ def spend(path: Path, max_requests: int, days: int, now: dt.datetime) -> None:
         stamps = sorted(s for s in stamps if s > now - window)
         if len(stamps) >= max_requests:
             free = (stamps[-max_requests] + window).astimezone(TZ)
-            raise RouteError(f"local limit reached: {max_requests} Google requests per {days} "
-                             f"days; the next one is allowed from {free:%Y-%m-%d %H:%M}")
+            raise RouteError(
+                f"local limit reached: {max_requests} Google requests per {days} "
+                f"days; the next one is allowed from {free:%Y-%m-%d %H:%M}"
+            )
         stamps.append(now)
         file.seek(0)
         file.truncate()
