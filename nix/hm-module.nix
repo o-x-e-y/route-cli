@@ -10,6 +10,7 @@ let
   env = {
     ROUTE_MAX_REQUESTS = toString cfg.limit.requests;
     ROUTE_LIMIT_DAYS = toString cfg.limit.days;
+    ROUTE_REQUESTS_PER_CALL = toString cfg.limit.perCall;
   }
   // lib.optionalAttrs (cfg.keyFile != null) { ROUTE_GOOGLE_KEY_FILE = cfg.keyFile; };
 
@@ -61,6 +62,15 @@ in
         type = lib.types.ints.positive;
         default = 7;
         description = "The window `limit.requests` counts over, in days.";
+      };
+
+      perCall = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 5;
+        description = ''
+          At most this many Google requests per call: the plan, then re-plans
+          around station changes shorter than Google's walk. 1 turns those off.
+        '';
       };
     };
   };

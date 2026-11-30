@@ -147,6 +147,8 @@ def _option(route, origin, destination, moment, arrive):
         "walk_min": total(True),
         "transfers": max(len(rides) - 1, 0),
     }
+    if route.get("quick_change"):
+        option["quick_change"] = True
     if waits:
         option["tightest_transfer_min"] = min(waits)
     option["legs"] = [_finish(leg) for leg in legs]

@@ -5,6 +5,7 @@ from .errors import RouteError
 
 DEFAULT_MAX_REQUESTS = 600
 DEFAULT_LIMIT_DAYS = 7
+DEFAULT_REQUESTS_PER_CALL = 5
 
 
 def google_key() -> str:
@@ -32,6 +33,14 @@ def limit() -> tuple[int, int]:
         _count("ROUTE_MAX_REQUESTS", DEFAULT_MAX_REQUESTS),
         _count("ROUTE_LIMIT_DAYS", DEFAULT_LIMIT_DAYS),
     )
+
+
+def requests_per_call() -> int:
+    """The first plan plus re-plans around station changes."""
+    count = _count("ROUTE_REQUESTS_PER_CALL", DEFAULT_REQUESTS_PER_CALL)
+    if count < 1:
+        raise RouteError("$ROUTE_REQUESTS_PER_CALL must be at least 1")
+    return count
 
 
 def _count(name: str, default: int) -> int:

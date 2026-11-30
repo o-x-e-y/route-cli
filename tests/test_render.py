@@ -29,10 +29,11 @@ def test_text_summary(capsys):
             "2026-11-14 15:35",
         ],
     )
-    assert out.splitlines()[:10] == [
+    assert out.splitlines()[:11] == [
         "from: Pathé Eindhoven (51.440527,5.480802; movie_theater)",
         "to:   Pathé Tilburg Stappegoor (51.539557,5.075946; movie_theater)",
         "depart after Sat 2026-11-14 15:35",
+        "quick changes: 4 of 4 planned again",
         "",
         "1. 15:41 → 16:54  73 min (44 ride, 9 wait, 20 walk), 1 transfer",
         "   15:41-15:51  walk 10 min to Eindhoven Centraal",

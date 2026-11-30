@@ -1,8 +1,9 @@
 import json
 
+import pytest
 from test_trips import ARRIVE, DEPART, NOW, run
 
-from route import cli, replan
+from route import cli
 from route.errors import RouteError
 
 STATION = {"name": "Groningen", "location": {"latLng": {"latitude": 53.2105, "longitude": 6.5641}}}
@@ -83,7 +84,10 @@ def test_a_bus_leaving_within_googles_walk_is_found(capsys):
         "google_walk_min": 6,
     }
     assert (quick["legs"][2]["wait_min"], quick["tightest_transfer_min"]) == (0, 0)
+    assert quick["quick_change"] is True
     assert "google_walk_min" not in result["options"][1]["legs"][1]
+    assert "quick_change" not in result["options"][1]
+    assert result["quick_changes"] == {"found": 1, "planned": 1, "left_out": 0}
 
 
 def test_a_train_arriving_within_googles_walk_is_found(capsys):
@@ -123,16 +127,16 @@ def test_a_cut_walk_shows_googles_minutes(capsys):
     assert "   11:00-11:06  walk 6 min to Groningen, Hoofdstation\n" in out
 
 
-def requests(capsys, first):
+def requests(capsys, first, *flags):
+    """The request bodies sent, and the output."""
     sent = []
 
     def fetch(body):
         sent.append(body)
         return first if len(sent) == 1 else {}
 
-    assert cli.main([*ARGS, "--depart", "2026-11-14 09:55", "--json"], fetch=fetch, now=NOW) == 0
-    capsys.readouterr()
-    return sent
+    assert cli.main([*ARGS, "--depart", "2026-11-14 09:55", *flags], fetch=fetch, now=NOW) == 0
+    return sent, capsys.readouterr().out
 
 
 def test_changes_not_worth_a_request(capsys):
@@ -140,7 +144,9 @@ def test_changes_not_worth_a_request(capsys):
     far = [TRAIN, walk(360), ride("3", "BUS", FAR, ZERNIKE, "10:18", "10:35")]
     no_room = [TRAIN, walk(110), ride("15", "BUS", BUS_STATION, ZERNIKE, "10:02", "10:19")]
     no_change = [TRAIN, walk(600)]
-    assert len(requests(capsys, response(short_walk, far, no_room, no_change))) == 1
+    sent, out = requests(capsys, response(short_walk, far, no_room, no_change), "--json")
+    assert len(sent) == 1
+    assert json.loads(out)["quick_changes"] == {"found": 0, "planned": 0, "left_out": 0}
 
 
 def test_one_request_per_stop_and_moment(capsys):
@@ -149,11 +155,12 @@ def test_one_request_per_stop_and_moment(capsys):
         "location": {"latLng": {"latitude": 53.2112, "longitude": 6.5659}},
     }
     bus_5 = ride("5", "BUS", other_platform, ZERNIKE, "10:20", "10:40")
-    assert len(requests(capsys, response([TRAIN, walk(360), BUS], [TRAIN, walk(400), bus_5]))) == 2
+    sent, _ = requests(capsys, response([TRAIN, walk(360), BUS], [TRAIN, walk(400), bus_5]))
+    assert len(sent) == 2
 
 
-def test_at_most_five_requests(capsys):
-    routes = [
+EIGHT_CHANGES = response(
+    *[
         [
             ride("Intercity", "RAIL", ZWOLLE, STATION, "09:00", f"10:{m:02}"),
             walk(360),
@@ -161,9 +168,39 @@ def test_at_most_five_requests(capsys):
         ]
         for m in range(8)
     ]
-    sent = requests(capsys, response(*routes))
-    assert len(sent) == replan.REQUESTS_PER_CALL == 5
+)
+
+
+def test_at_most_five_requests_by_default(capsys):
+    sent, out = requests(capsys, EIGHT_CHANGES, "--json")
+    assert len(sent) == 5
     assert [b["departureTime"][11:16] for b in sent[1:]] == ["11:02", "11:03", "11:04", "11:05"]
+    assert json.loads(out)["quick_changes"] == {"found": 8, "planned": 4, "left_out": 4}
+
+
+def test_requests_per_call_is_set_from_the_environment(capsys, monkeypatch):
+    monkeypatch.setenv("ROUTE_REQUESTS_PER_CALL", "3")
+    sent, out = requests(capsys, EIGHT_CHANGES)
+    assert len(sent) == 3
+    assert (
+        "quick changes: 2 of 8 planned again, the rest left out by $ROUTE_REQUESTS_PER_CALL"
+    ) in out
+
+
+def test_one_request_per_call_plans_no_changes(capsys, monkeypatch):
+    monkeypatch.setenv("ROUTE_REQUESTS_PER_CALL", "1")
+    sent, out = requests(capsys, EIGHT_CHANGES, "--json")
+    assert len(sent) == 1
+    assert json.loads(out)["quick_changes"] == {"found": 8, "planned": 0, "left_out": 8}
+
+
+@pytest.mark.parametrize("value", ["0", "five"])
+def test_a_bad_requests_per_call_sends_nothing(capsys, monkeypatch, value):
+    monkeypatch.setenv("ROUTE_REQUESTS_PER_CALL", value)
+    sent = []
+    assert cli.main([*ARGS, "--depart", "2026-11-14 09:55"], fetch=sent.append, now=NOW) == 1
+    assert sent == []
+    assert "ROUTE_REQUESTS_PER_CALL" in capsys.readouterr().err
 
 
 def test_a_failed_replan_keeps_the_first_answer(capsys):
@@ -173,7 +210,18 @@ def test_a_failed_replan_keeps_the_first_answer(capsys):
         raise RouteError("local limit reached")
 
     assert cli.main([*ARGS, "--depart", "2026-11-14 09:55", "--json"], fetch=fetch, now=NOW) == 0
-    assert times(json.loads(capsys.readouterr().out)) == [("10:00", "11:37")]
+    result = json.loads(capsys.readouterr().out)
+    assert times(result) == [("10:00", "11:37")]
+    assert result["quick_changes"] == {
+        "found": 1,
+        "planned": 0,
+        "left_out": 1,
+        "error": "local limit reached",
+    }
+    assert cli.main([*ARGS, "--depart", "2026-11-14 09:55"], fetch=fetch, now=NOW) == 0
+    assert (
+        "quick changes: 0 of 1 planned again, then: local limit reached" in capsys.readouterr().out
+    )
 
 
 def test_replans_from_recorded_changes(capsys):

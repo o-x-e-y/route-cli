@@ -24,11 +24,13 @@ examples:
 Google counts a fixed walk for each change between stops, often longer than a
 change at a station takes. So each change that walks between nearby stops is
 planned again as a quick change: from the next stop at arrival (--depart) or to
-the previous stop by departure (--arrive). A walk cut short for that shows
-google_walk_min.
+the previous stop by departure (--arrive). Such options have quick_change, a
+walk cut short for that shows google_walk_min, and quick_changes says how many
+changes were planned again and how many were left out (and why).
 
-Up to {replan.REQUESTS_PER_CALL} Google Routes requests per call, billed: don't loop over many
-times when one --depart or --arrive answers the question.
+Each call sends at most $ROUTE_REQUESTS_PER_CALL Google Routes requests
+(default {config.DEFAULT_REQUESTS_PER_CALL}), billed: don't loop over many times when one --depart
+or --arrive answers the question.
 
 setup: $ROUTE_GOOGLE_KEY_FILE names the file holding the Google Maps Platform key
 (Routes API). At most $ROUTE_MAX_REQUESTS requests (default {config.DEFAULT_MAX_REQUESTS}) are sent
@@ -67,6 +69,7 @@ def plan(args, fetch: Fetch, now: dt.datetime) -> dict:
         times.parse_moment(given, now=now.date()) if given else now.replace(second=0, microsecond=0)
     )
     google.check_window(moment, now)
+    requests = config.requests_per_call()
     waypoints = places.waypoint(args.origin), places.waypoint(args.destination)
     response = fetch(google.request_body(*waypoints, moment, arrive=arrive))
 
@@ -81,7 +84,10 @@ def plan(args, fetch: Fetch, now: dt.datetime) -> dict:
         _typed(args.destination) or first[-1].get("endLocation"),
     )
     routes = response.get("routes", [])
-    routes = [*routes, *replan.routes(routes, fetch, *waypoints, arrive=arrive)]
+    joined, quick_changes = replan.routes(
+        routes, fetch, *waypoints, arrive=arrive, requests=requests - 1
+    )
+    routes = [*routes, *joined]
     found = trips.options(routes, args.origin, args.destination, moment, arrive=arrive)
     if not found:
         raise RouteError(
@@ -102,6 +108,7 @@ def plan(args, fetch: Fetch, now: dt.datetime) -> dict:
                 destination_place_id=destination.get("place_id"),
             )
         ),
+        "quick_changes": quick_changes,
         "options": found,
     }
 

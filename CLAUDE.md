@@ -8,7 +8,8 @@ sources (Transitous, NS).
 ## Using it
 
 Run `route --help`. Prefer `--json`. Every call is 1 to 5 billed Google requests
-(the plan, then re-plans around station changes), capped locally (600 per 7 days by default):
+(the plan, then re-plans around station changes; `$ROUTE_REQUESTS_PER_CALL`),
+capped locally (600 per 7 days by default):
 don't scan times in a loop, and don't use the live API to test.
 
 ## Layout

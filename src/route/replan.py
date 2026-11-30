@@ -7,7 +7,8 @@ the mirror: planned again to the previous ride's stop, arriving by when the
 next ride leaves.
 
 Google's walk is then longer than the time there is. trips.py cuts it to fit
-and marks it, which makes the change a tight transfer."""
+and marks it, which makes the change a tight transfer. Joined routes carry
+`quick_change`, and the report says how many changes were planned again."""
 
 import datetime as dt
 import math
@@ -16,32 +17,40 @@ from itertools import pairwise
 from . import google, trips
 from .errors import RouteError
 
-REQUESTS_PER_CALL = 5
 QUICK_CHANGE = dt.timedelta(minutes=2)
 NEARBY_M = 500
 
 
 def routes(
-    found: list[dict], fetch, origin: dict, destination: dict, *, arrive: bool
-) -> list[dict]:
-    """Routes joined from `found` and new plans around its station changes."""
+    found: list[dict], fetch, origin: dict, destination: dict, *, arrive: bool, requests: int
+) -> tuple[list[dict], dict]:
+    """Routes joined from `found` and new plans around its station changes,
+    sending at most `requests`, and a report of what was planned again."""
+    changes = _changes(found, arrive)
+    report = {"found": len(changes), "planned": 0}
     joined = []
-    for (stop, moment), parts in _changes(found, arrive)[: REQUESTS_PER_CALL - 1]:
+    for (stop, moment), parts in changes[:requests]:
         point = {"location": {"latLng": {"latitude": stop[0], "longitude": stop[1]}}}
         body = google.request_body(
             origin if arrive else point, point if arrive else destination, moment, arrive=arrive
         )
         try:
             response = fetch(body)
-        except RouteError:
+        except RouteError as error:
+            report["error"] = str(error)
             break
+        report["planned"] += 1
         for route in response.get("routes", []):
             steps = trips.steps(route)
             joined += [
-                {"legs": [{"steps": [*steps, *part] if arrive else [*part, *steps]}]}
+                {
+                    "legs": [{"steps": [*steps, *part] if arrive else [*part, *steps]}],
+                    "quick_change": True,
+                }
                 for part in parts
             ]
-    return joined
+    report["left_out"] = report["found"] - report["planned"]
+    return joined, report
 
 
 def _changes(found, arrive):

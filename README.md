@@ -28,7 +28,8 @@ At most one of `--depart` / `--arrive`; with neither it leaves now. TIME is loca
 `DD` (the next such date), `today`, `tomorrow` or `+N` days. Google only
 plans from 7 days back to 100 days ahead.
 
-Every call sends 1 to 5 billed Google requests (see quick changes below).
+Every call sends 1 to 5 billed Google requests (see quick changes below;
+the 5 is `$ROUTE_REQUESTS_PER_CALL`).
 Ask once with the time that matters rather than scanning many times.
 
 ## Quick changes
@@ -40,10 +41,18 @@ walks more than 2 minutes between stops under 500 m apart, `route` plans
 again as if the change took 2 minutes: from the next ride's stop when the
 previous ride arrives (`--depart`), or to the previous ride's stop by when
 the next one leaves (`--arrive`). It joins the halves and adds any faster
-or later option to the list. That is at most 4 extra requests per call, the
-changes nearest the asked time first.
+or later option to the list, marked `"quick_change": true`. That is at most
+`$ROUTE_REQUESTS_PER_CALL` − 1 extra requests (4 by default), the changes
+nearest the asked time first.
 
-In such an option the walk is cut to the time there is and carries
+`quick_changes` at the top level says what happened: `found` changes worth
+planning again, `planned` of them were, `left_out` were not. Left out
+without an `error` means the per-call limit; with one, a request failed
+(e.g. `local limit reached`) and the rest were not tried. The options are
+still Google's own then, just without those quick changes. The text output
+says the same on its fourth line.
+
+In a quick-change option the walk is cut to the time there is and carries
 `google_walk_min`, Google's own estimate. The ride after it then has 0 min
 wait, so it counts as a tight transfer and Google's slower, safer option
 stays in the list too.
@@ -95,6 +104,8 @@ stays in the list too.
   `lat` / `lng` may be snapped to the nearest road. `place_id` and `types`
   are missing for `lat,lng` input.
 - `depart` or `arrive` at the top level is the time you asked for.
+- `quick_changes` (`{"found": 4, "planned": 4, "left_out": 0}`) and
+  `quick_change` on an option: see quick changes above.
 - `options` are sorted by departure. An option is left out when another one
   leaves no earlier, arrives no later, and has no more transfers and no
   more tight transfers (under 5 minutes). Walking doesn't count: leaving
@@ -148,6 +159,7 @@ Errors go to stderr as `route: ...`, with exit code 1. Bad flags exit with 2.
 | `ROUTE_GOOGLE_KEY_FILE` | file holding the Google Maps Platform key (Routes API). Required |
 | `ROUTE_MAX_REQUESTS` | at most this many Google requests (default 600) ... |
 | `ROUTE_LIMIT_DAYS` | ... per this many days (default 7) |
+| `ROUTE_REQUESTS_PER_CALL` | at most this many Google requests per call (default 5); 1 turns quick changes off |
 
 The limit is enforced locally because the Cloud project can't set a daily
 quota. Only the times of past requests are kept, in
@@ -162,6 +174,6 @@ with those variables:
 programs.route = {
   enable = true;
   keyFile = "/run/secrets/routes-api-key";
-  limit = { requests = 600; days = 7; };
+  limit = { requests = 600; days = 7; perCall = 5; };
 };
 ```
