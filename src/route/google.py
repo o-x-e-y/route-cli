@@ -3,7 +3,7 @@ import json
 import urllib.error
 import urllib.request
 
-from . import places, times
+from . import times
 from .errors import RouteError
 
 URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
@@ -25,10 +25,11 @@ PAST = dt.timedelta(days=7)
 FUTURE = dt.timedelta(days=100)
 
 
-def request_body(origin: str, destination: str, moment: dt.datetime, *, arrive: bool) -> dict:
+def request_body(origin: dict, destination: dict, moment: dt.datetime, *, arrive: bool) -> dict:
+    """`origin` and `destination` are Google waypoints (places.waypoint)."""
     return {
-        "origin": places.waypoint(origin),
-        "destination": places.waypoint(destination),
+        "origin": origin,
+        "destination": destination,
         "travelMode": "TRANSIT",
         "arrivalTime" if arrive else "departureTime": times.rfc3339(moment),
         "computeAlternativeRoutes": True,

@@ -47,7 +47,8 @@ def _place(place: dict) -> str:
 def _leg(leg: dict, asked: dt.datetime) -> str:
     span = f"{_time(leg['depart'], asked)}-{_time(leg['arrive'], asked)}"
     if leg["mode"] == "walk":
-        return f"{span}  walk {leg['duration_min']} min to {leg['to']}"
+        google = f" (Google: {leg['google_walk_min']} min)" if "google_walk_min" in leg else ""
+        return f"{span}  walk {leg['duration_min']} min to {leg['to']}{google}"
     line = " ".join(filter(None, [leg["mode"], leg.get("line")]))
     headsign = f" (to {leg['headsign']})" if leg.get("headsign") else ""
     wait = ""

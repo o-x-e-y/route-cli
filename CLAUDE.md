@@ -7,8 +7,8 @@ sources (Transitous, NS).
 
 ## Using it
 
-Run `route --help`. Prefer `--json`. Every call is one billed Google request,
-capped locally (600 per 7 days by default):
+Run `route --help`. Prefer `--json`. Every call is 1 to 5 billed Google requests
+(the plan, then re-plans around station changes), capped locally (600 per 7 days by default):
 don't scan times in a loop, and don't use the live API to test.
 
 ## Layout
@@ -20,6 +20,7 @@ don't scan times in a loop, and don't use the live API to test.
 | `places.py` | free text or `lat,lng` → Google waypoint |
 | `google.py` | request body, field mask, HTTP and its errors |
 | `trips.py` | response → options: times, legs, dropping dominated options |
+| `replan.py` | plans again around station changes shorter than Google's walk |
 | `render.py` | text and JSON output |
 | `maps.py` | Google Maps directions links |
 | `usage.py` | the local request limit (times only, never results) |

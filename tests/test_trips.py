@@ -21,13 +21,16 @@ DEPART = [
 ARRIVE = ["--from", "Pathé Tilburg Stappegoor", "--to", "Helmond", "--arrive", "2026-11-14 23:30"]
 
 
-def run(capsys, fixture, argv):
-    """Exit code, parsed --json output (or None), stderr, and the request bodies sent."""
+def run(capsys, fixture, argv, replans=()):
+    """Exit code, parsed --json output (or None), stderr, and the request bodies
+    sent. `fixture` answers the first request, `replans` the ones after it,
+    and no routes after those."""
     sent = []
+    answers = [json.loads((FIXTURES / f"{fixture}.json").read_text()), *replans]
 
     def fetch(body):
         sent.append(body)
-        return json.loads((FIXTURES / f"{fixture}.json").read_text())
+        return answers[len(sent) - 1] if len(sent) <= len(answers) else {}
 
     code = cli.main([*argv, "--json"], fetch=fetch, now=NOW)
     out, err = capsys.readouterr()
@@ -36,16 +39,14 @@ def run(capsys, fixture, argv):
 
 def test_depart_request(capsys):
     *_, sent = run(capsys, "eindhoven-stappegoor-depart", DEPART)
-    assert sent == [
-        {
-            "origin": {"address": "Pathé Eindhoven"},
-            "destination": {"address": "Pathé Tilburg Stappegoor"},
-            "travelMode": "TRANSIT",
-            "departureTime": "2026-11-14T15:35:00+01:00",
-            "computeAlternativeRoutes": True,
-            "languageCode": "nl",
-        }
-    ]
+    assert sent[0] == {
+        "origin": {"address": "Pathé Eindhoven"},
+        "destination": {"address": "Pathé Tilburg Stappegoor"},
+        "travelMode": "TRANSIT",
+        "departureTime": "2026-11-14T15:35:00+01:00",
+        "computeAlternativeRoutes": True,
+        "languageCode": "nl",
+    }
 
 
 def test_arrive_request(capsys):
@@ -255,7 +256,7 @@ def test_a_rounded_up_walk_stops_at_the_next_departure():
             }
         ]
     }
-    [option] = trips.options(response, "a", "b", NOW, arrive=False)
+    [option] = trips.options(response["routes"], "a", "b", NOW, arrive=False)
     walk = option["legs"][1]
     assert (walk["arrive"], walk["duration_min"]) == ("2026-11-14T11:11:00+01:00", 1)
     assert option["legs"][2]["wait_min"] == 0

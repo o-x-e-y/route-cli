@@ -3,7 +3,7 @@ import datetime as dt
 import sys
 from collections.abc import Callable
 
-from . import config, google, maps, render, times, trips, usage
+from . import config, google, maps, places, render, replan, times, trips, usage
 from .errors import RouteError
 
 EPILOG = f"""\
@@ -21,8 +21,14 @@ examples:
   route --from "Pathé Tilburg Stappegoor" --to Helmond --arrive "2026-11-14 23:30" --json
   route --from 51.4416,5.4697 --to "Tilburg" --depart "tomorrow 09:00"
 
-One Google Routes request per call, billed: don't loop over many times when
-one --depart or --arrive answers the question.
+Google counts a fixed walk for each change between stops, often longer than a
+change at a station takes. So each change that walks between nearby stops is
+planned again as a quick change: from the next stop at arrival (--depart) or to
+the previous stop by departure (--arrive). A walk cut short for that shows
+google_walk_min.
+
+Up to {replan.REQUESTS_PER_CALL} Google Routes requests per call, billed: don't loop over many
+times when one --depart or --arrive answers the question.
 
 setup: $ROUTE_GOOGLE_KEY_FILE names the file holding the Google Maps Platform key
 (Routes API). At most $ROUTE_MAX_REQUESTS requests (default {config.DEFAULT_MAX_REQUESTS}) are sent
@@ -61,7 +67,8 @@ def plan(args, fetch: Fetch, now: dt.datetime) -> dict:
         times.parse_moment(given, now=now.date()) if given else now.replace(second=0, microsecond=0)
     )
     google.check_window(moment, now)
-    response = fetch(google.request_body(args.origin, args.destination, moment, arrive=arrive))
+    waypoints = places.waypoint(args.origin), places.waypoint(args.destination)
+    response = fetch(google.request_body(*waypoints, moment, arrive=arrive))
 
     first = (response.get("routes") or [{}])[0].get("legs") or [{}]
     origin = trips.resolved(
@@ -73,7 +80,9 @@ def plan(args, fetch: Fetch, now: dt.datetime) -> dict:
         args.destination,
         _typed(args.destination) or first[-1].get("endLocation"),
     )
-    found = trips.options(response, args.origin, args.destination, moment, arrive=arrive)
+    routes = response.get("routes", [])
+    routes = [*routes, *replan.routes(routes, fetch, *waypoints, arrive=arrive)]
+    found = trips.options(routes, args.origin, args.destination, moment, arrive=arrive)
     if not found:
         raise RouteError(
             f"Google found no public transport route from {args.origin!r} "
@@ -98,7 +107,7 @@ def plan(args, fetch: Fetch, now: dt.datetime) -> dict:
 
 
 def _typed(text: str) -> dict | None:
-    point = google.places.latlng(text)
+    point = places.latlng(text)
     return {"latLng": {"latitude": point[0], "longitude": point[1]}} if point else None
 
 

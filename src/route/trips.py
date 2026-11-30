@@ -55,11 +55,9 @@ def resolved(response: dict, side: str, query: str, location: dict | None) -> di
 
 
 def options(
-    response: dict, origin: str, destination: str, moment: dt.datetime, *, arrive: bool
+    routes: list[dict], origin: str, destination: str, moment: dt.datetime, *, arrive: bool
 ) -> list[dict]:
-    found = [
-        _option(route, origin, destination, moment, arrive) for route in response.get("routes", [])
-    ]
+    found = [_option(route, origin, destination, moment, arrive) for route in routes]
     kept = [o for o in found if not any(_beats(other, o) for other in found)]
     return sorted(_unique(kept), key=lambda o: (o["depart"], o["arrive"]))
 
@@ -84,29 +82,49 @@ def _beats(a, b):
 
 
 def _unique(found):
-    return list({repr(o): o for o in found}.values())
+    """The first of each set of options that take the same rides."""
+    seen = {}
+    for option in found:
+        rides = tuple(
+            (leg["mode"], leg.get("line"), leg["from"], leg["depart"])
+            for leg in option["legs"]
+            if leg["mode"] != "walk"
+        )
+        seen.setdefault((option["depart"], option["arrive"], rides), option)
+    return list(seen.values())
+
+
+def steps(route: dict) -> list[dict]:
+    return [step for leg in route.get("legs", []) for step in leg.get("steps", [])]
+
+
+def is_ride(step: dict) -> bool:
+    return step.get("travelMode") == "TRANSIT" and "transitDetails" in step
 
 
 def _option(route, origin, destination, moment, arrive):
-    steps = [step for leg in route.get("legs", []) for step in leg.get("steps", [])]
-    legs = _group(steps)
+    legs = _group(steps(route))
     rides = [leg for leg in legs if leg["mode"] != "walk"]
     if rides:
         cursor = rides[0]["depart"] - sum(
             (leg["duration"] for leg in legs[: legs.index(rides[0])]), dt.timedelta()
         )
     else:
-        total = dt.timedelta(minutes=_minutes(_seconds(route.get("duration"))))
+        total = dt.timedelta(minutes=_minutes(seconds(route.get("duration"))))
         cursor = moment - total if arrive else moment
     for i, leg in enumerate(legs):
         if leg["mode"] == "walk":
             following = legs[i + 1] if i + 1 < len(legs) else None
             leg["from"] = legs[i - 1]["to"] if i else origin
             leg["to"] = following["from"] if following else destination
+            google_seconds = leg.pop("seconds")
             leg["depart"], leg["arrive"] = cursor, cursor + leg.pop("duration")
             if following:
-                # Rounding up can carry a walk past the departure Google fitted it to.
+                # Rounding up can carry a walk past the departure Google fitted it to,
+                # and a replanned change can be shorter than Google's walk.
                 leg["arrive"] = min(leg["arrive"], following["depart"])
+                if (leg["arrive"] - leg["depart"]).total_seconds() < google_seconds:
+                    leg["google_walk_min"] = _minutes(google_seconds)
         elif leg is not rides[0]:
             leg["wait"] = leg["depart"] - cursor
         cursor = leg["arrive"]
@@ -139,17 +157,17 @@ def _group(steps):
     """Runs of walking steps become one walk leg; each transit step is a leg."""
     legs = []
     for step in steps:
-        if step.get("travelMode") == "TRANSIT" and "transitDetails" in step:
+        if is_ride(step):
             legs.append(_ride(step["transitDetails"]))
             continue
-        seconds = _seconds(step.get("staticDuration"))
+        walked = seconds(step.get("staticDuration"))
         if legs and legs[-1]["mode"] == "walk":
-            legs[-1]["seconds"] += seconds
+            legs[-1]["seconds"] += walked
         else:
-            legs.append({"mode": "walk", "seconds": seconds})
+            legs.append({"mode": "walk", "seconds": walked})
     for leg in legs:
         if leg["mode"] == "walk":
-            leg["duration"] = dt.timedelta(minutes=_minutes(leg.pop("seconds")))
+            leg["duration"] = dt.timedelta(minutes=_minutes(leg["seconds"]))
     return [leg for leg in legs if leg["mode"] != "walk" or leg["duration"]]
 
 
@@ -163,8 +181,8 @@ def _ride(transit):
         "operator": ", ".join(a["name"] for a in line.get("agencies", []) if a.get("name")),
         "from": stops["departureStop"]["name"],
         "to": stops["arrivalStop"]["name"],
-        "depart": _local(stops["departureTime"]),
-        "arrive": _local(stops["arrivalTime"]),
+        "depart": local(stops["departureTime"]),
+        "arrive": local(stops["arrivalTime"]),
     }
     return {k: v for k, v in ride.items() if v != ""}
 
@@ -178,7 +196,7 @@ def _finish(leg):
     return out
 
 
-def _seconds(duration: str | None) -> int:
+def seconds(duration: str | None) -> int:
     return int(float(duration.rstrip("s"))) if duration else 0
 
 
@@ -190,7 +208,7 @@ def _span(start, end) -> int:
     return round((end - start).total_seconds() / 60)
 
 
-def _local(stamp: str) -> dt.datetime:
+def local(stamp: str) -> dt.datetime:
     return dt.datetime.fromisoformat(stamp).astimezone(TZ)
 
 

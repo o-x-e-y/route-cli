@@ -28,8 +28,25 @@ At most one of `--depart` / `--arrive`; with neither it leaves now. TIME is loca
 `DD` (the next such date), `today`, `tomorrow` or `+N` days. Google only
 plans from 7 days back to 100 days ahead.
 
-Every call is one billed Google request. Ask once with the time that
-matters rather than scanning many times.
+Every call sends 1 to 5 billed Google requests (see quick changes below).
+Ask once with the time that matters rather than scanning many times.
+
+## Quick changes
+
+Google counts a fixed walk for every change between two stops, and at a
+station that walk is often longer than the change takes. A bus leaving
+within it is never offered, so you get a later one. For each change that
+walks more than 2 minutes between stops under 500 m apart, `route` plans
+again as if the change took 2 minutes: from the next ride's stop when the
+previous ride arrives (`--depart`), or to the previous ride's stop by when
+the next one leaves (`--arrive`). It joins the halves and adds any faster
+or later option to the list. That is at most 4 extra requests per call, the
+changes nearest the asked time first.
+
+In such an option the walk is cut to the time there is and carries
+`google_walk_min`, Google's own estimate. The ride after it then has 0 min
+wait, so it counts as a tight transfer and Google's slower, safer option
+stays in the list too.
 
 ## JSON
 
@@ -95,6 +112,10 @@ matters rather than scanning many times.
   add up to `duration_min`.
 - `wait_min` on a ride is the time spent waiting for it after the previous
   ride and any walk in between.
+- `google_walk_min` on a walk means Google needs that many minutes for it,
+  more than the `duration_min` there is: a quick change (see above). Check
+  whether that change is doable, for instance a bus station next to the
+  railway station.
   `tightest_transfer_min` is the shortest of those waits, and is missing
   when there is no transfer. Under 5 minutes, one minute of delay can cost
   the connection.
@@ -102,7 +123,8 @@ matters rather than scanning many times.
   are rounded up, so an option can leave a minute before the `--depart`
   time.
 - `maps_url` opens the route in Google Maps (phone or desktop). It's the
-  same link for every option. It opens at the given time (arrive by for
+  same link for every option, and Maps doesn't show quick-change options.
+  It opens at the given time (arrive by for
   `--arrive`, depart at for `--depart`), which is what a calendar event
   for a planned trip wants. That link uses an undocumented Maps URL format
   and can't carry place IDs. Without a time, or with `--link-now`, it's the

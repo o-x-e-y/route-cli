@@ -11,7 +11,8 @@ NOW = dt.datetime(2026, 11, 12, 12, 0, tzinfo=TZ)
 
 def text(capsys, fixture, argv):
     data = json.loads((FIXTURES / f"{fixture}.json").read_text())
-    assert cli.main(argv, fetch=lambda body: data, now=NOW) == 0
+    answers = [data]
+    assert cli.main(argv, fetch=lambda body: answers.pop() if answers else {}, now=NOW) == 0
     return capsys.readouterr().out
 
 
