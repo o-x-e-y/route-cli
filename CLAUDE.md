@@ -18,14 +18,14 @@ don't scan times in a loop, and don't use the live API to test.
 |---|---|
 | `cli.py` | argparse surface; `plan()` ties the steps together |
 | `times.py` | time parsing, all in Europe/Amsterdam |
-| `places.py` | free text or `lat,lng` → Google waypoint |
+| `places.py` | the places file, names → places, free text or `lat,lng` → Google waypoint |
 | `google.py` | request body, field mask, HTTP and its errors |
 | `trips.py` | response → options: times, legs, dropping dominated options |
 | `replan.py` | plans again around station changes shorter than Google's walk |
 | `render.py` | text and JSON output |
 | `maps.py` | Google Maps directions links |
 | `usage.py` | the local request limit (times only, never results) |
-| `config.py` | environment: key file, limit, state directory |
+| `config.py` | environment: key file, places file, limit, state directory |
 
 ## Things the API does that are easy to get wrong
 

@@ -12,3 +12,4 @@ def _isolated(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.delenv("ROUTE_MAX_REQUESTS", raising=False)
     monkeypatch.delenv("ROUTE_LIMIT_DAYS", raising=False)
+    monkeypatch.delenv("ROUTE_PLACES_FILE", raising=False)

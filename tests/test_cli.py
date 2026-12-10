@@ -39,3 +39,23 @@ def test_missing_key_names_the_file(capsys, tmp_path):
     assert main(["--from", "a", "--to", "b", "--depart", "tomorrow 15:35"]) == 1
     err = capsys.readouterr().err
     assert str(tmp_path / "absent") in err and "ROUTE_GOOGLE_KEY_FILE" in err
+
+
+def places_file(monkeypatch, tmp_path, text):
+    (tmp_path / "places").write_text(text)
+    monkeypatch.setenv("ROUTE_PLACES_FILE", str(tmp_path / "places"))
+
+
+def test_help_lists_the_names(monkeypatch, tmp_path, capsys):
+    places_file(monkeypatch, tmp_path, "bus-stop: 53.2194,6.5665\noffice: Station Groningen\n")
+    with pytest.raises(SystemExit):
+        main(["--help"])
+    out = capsys.readouterr().out
+    assert "$ROUTE_PLACES_FILE (bus-stop, office)" in out
+    assert "53.2194" not in out
+
+
+def test_unreadable_places_file(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("ROUTE_PLACES_FILE", str(tmp_path / "absent"))
+    assert main(["--from", "a", "--to", "b"]) == 1
+    assert "cannot read the places file" in capsys.readouterr().err

@@ -6,7 +6,9 @@ from collections.abc import Callable
 from . import config, google, maps, places, render, replan, times, trips, usage
 from .errors import RouteError
 
-EPILOG = f"""\
+
+def epilog(names: list[str]) -> str:
+    return f"""\
 times: {times.FORMS}. Always local time, Europe/Amsterdam.
 --arrive plans backwards: the options arrive at or before that time.
 Without --depart or --arrive it leaves now.
@@ -14,7 +16,8 @@ Without --depart or --arrive it leaves now.
 maps_url opens Google Maps at the --depart/--arrive time, or on "leave now"
 without one or with --link-now.
 
-places: a place name, address or station as free text, or 'lat,lng'.
+places: a place name, address or station as free text, 'lat,lng', or a name
+from $ROUTE_PLACES_FILE ({", ".join(names) if names else "none"}).
 
 examples:
   route --from "Pathé Eindhoven" --to "Pathé Tilburg Stappegoor" --depart "2026-11-14 15:35" --json
@@ -38,14 +41,15 @@ per $ROUTE_LIMIT_DAYS days (default {config.DEFAULT_LIMIT_DAYS}); the times of p
 kept in $XDG_STATE_HOME/route/requests.json.
 """
 
+
 Fetch = Callable[[dict], dict]
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(names: list[str]) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="route",
         description="Public transport options in the Netherlands, door to door.",
-        epilog=EPILOG,
+        epilog=epilog(names),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--from", dest="origin", required=True, metavar="PLACE")
@@ -62,7 +66,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def plan(args, fetch: Fetch, now: dt.datetime) -> dict:
+def plan(args, named: list[tuple[str, str]], fetch: Fetch, now: dt.datetime) -> dict:
     arrive = args.arrive is not None
     given = args.arrive or args.depart
     moment = (
@@ -70,18 +74,20 @@ def plan(args, fetch: Fetch, now: dt.datetime) -> dict:
     )
     google.check_window(moment, now)
     requests = config.requests_per_call()
-    waypoints = places.waypoint(args.origin), places.waypoint(args.destination)
+    origin_at = places.lookup(args.origin, named)
+    destination_at = places.lookup(args.destination, named)
+    waypoints = places.waypoint(origin_at), places.waypoint(destination_at)
     response = fetch(google.request_body(*waypoints, moment, arrive=arrive))
 
     first = (response.get("routes") or [{}])[0].get("legs") or [{}]
     origin = trips.resolved(
-        response, "origin", args.origin, _typed(args.origin) or first[0].get("startLocation")
+        response, "origin", args.origin, _typed(origin_at) or first[0].get("startLocation")
     )
     destination = trips.resolved(
         response,
         "destination",
         args.destination,
-        _typed(args.destination) or first[-1].get("endLocation"),
+        _typed(destination_at) or first[-1].get("endLocation"),
     )
     routes = response.get("routes", [])
     joined, quick_changes = replan.routes(
@@ -99,11 +105,11 @@ def plan(args, fetch: Fetch, now: dt.datetime) -> dict:
         "to": destination,
         "arrive" if arrive else "depart": times.rfc3339(moment),
         "maps_url": (
-            maps.timed_maps_url(args.origin, args.destination, moment, arrive=arrive)
+            maps.timed_maps_url(origin_at, destination_at, moment, arrive=arrive)
             if given and not args.link_now
             else maps.maps_url(
-                args.origin,
-                args.destination,
+                origin_at,
+                destination_at,
                 origin_place_id=origin.get("place_id"),
                 destination_place_id=destination.get("place_id"),
             )
@@ -126,9 +132,14 @@ def _google(body: dict) -> dict:
 
 
 def main(argv=None, fetch: Fetch = _google, now: dt.datetime | None = None) -> int:
-    args = build_parser().parse_args(argv)
     try:
-        result = plan(args, fetch, now or dt.datetime.now(times.TZ))
+        named = places.read_places(config.places_file())
+    except RouteError as error:
+        print(f"route: {error}", file=sys.stderr)
+        return 1
+    args = build_parser([name for name, _ in named]).parse_args(argv)
+    try:
+        result = plan(args, named, fetch, now or dt.datetime.now(times.TZ))
     except RouteError as error:
         print(f"route: {error}", file=sys.stderr)
         return 1

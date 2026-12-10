@@ -17,7 +17,7 @@ route --from "Pathé Tilburg Stappegoor" --to Helmond --arrive "2026-11-14 23:30
 
 | flag | |
 |---|---|
-| `--from PLACE`, `--to PLACE` | free text (place name, address, station, town) or `lat,lng` |
+| `--from PLACE`, `--to PLACE` | free text (place name, address, station, town), `lat,lng`, or a name from the places file (see below) |
 | `--depart TIME` | options leaving at or after TIME |
 | `--arrive TIME` | options arriving at or before TIME. Plans **backwards** from a fixed time: use it when something starts at T (a film, a shift), or for the last train home |
 | `--json` | JSON output. Use this. Without it you get a short text summary |
@@ -31,6 +31,24 @@ plans from 7 days back to 100 days ahead.
 Every call sends 1 to 5 billed Google requests (see quick changes below;
 the 5 is `$ROUTE_REQUESTS_PER_CALL`).
 Ask once with the time that matters rather than scanning many times.
+
+## Named places
+
+`$ROUTE_PLACES_FILE` names a file with one `name: place` per line, where
+the place is anything `--from` and `--to` take: free text or `lat,lng`,
+optionally in quotes. Blank lines and lines starting with `#` are skipped.
+
+```
+bus-stop: 53.2194,6.5665
+office: "Stationsplein 1, 9726 AE Groningen"
+```
+
+`--from bus-stop` then plans from those coordinates. Names match
+case-insensitively and win over free text, so a name can stand for a
+specific building in a town of that name. `from.query` and the first and
+last walk show the name, but `maps_url` holds the place itself. The file is
+read on every run, so it can be a secret that never enters the Nix store.
+`route --help` lists the names, not the places.
 
 ## Quick changes
 
@@ -147,6 +165,8 @@ Errors go to stderr as `route: ...`, with exit code 1. Bad flags exit with 2.
 
 - `Google could not find --from '...'`: rephrase the place (add the town)
   or pass `lat,lng`.
+- `cannot read the places file ...` or `... line N: expected 'name: place'`:
+  fix `$ROUTE_PLACES_FILE`.
 - `Google found no public transport route ...`: nothing runs then, e.g. at
   night.
 - `Google quota reached` or `local limit reached`: stop. Don't retry, and
@@ -157,6 +177,7 @@ Errors go to stderr as `route: ...`, with exit code 1. Bad flags exit with 2.
 | variable | |
 |---|---|
 | `ROUTE_GOOGLE_KEY_FILE` | file holding the Google Maps Platform key (Routes API). Required |
+| `ROUTE_PLACES_FILE` | file with one `name: place` per line, the names `--from` and `--to` accept |
 | `ROUTE_MAX_REQUESTS` | at most this many Google requests (default 600) ... |
 | `ROUTE_LIMIT_DAYS` | ... per this many days (default 7) |
 | `ROUTE_REQUESTS_PER_CALL` | at most this many Google requests per call (default 5); 1 turns quick changes off |
@@ -174,6 +195,7 @@ with those variables:
 programs.route = {
   enable = true;
   keyFile = "/run/secrets/routes-api-key";
+  placesFile = "/run/secrets/route-places";
   limit = { requests = 600; days = 7; perCall = 5; };
 };
 ```

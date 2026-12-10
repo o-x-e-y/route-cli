@@ -355,3 +355,21 @@ def test_no_time_leaves_now(capsys):
     assert sent[0]["departureTime"] == "2026-11-12T12:00:00+01:00"
     assert result["depart"] == "2026-11-12T12:00:00+01:00"
     assert result["maps_url"].startswith("https://www.google.com/maps/dir/?api=1")
+
+
+def test_named_places(capsys, monkeypatch, tmp_path):
+    (tmp_path / "places").write_text("cinema: 51.440527,5.480802\nfilm: Pathé Tilburg Stappegoor\n")
+    monkeypatch.setenv("ROUTE_PLACES_FILE", str(tmp_path / "places"))
+    argv = ["--from", "Cinema", "--to", "film", "--depart", "2026-11-14 15:35"]
+    code, out, _, sent = run(capsys, "eindhoven-stappegoor-depart", argv)
+    assert code == 0
+    assert sent[0]["origin"] == {
+        "location": {"latLng": {"latitude": 51.440527, "longitude": 5.480802}}
+    }
+    assert sent[0]["destination"] == {"address": "Pathé Tilburg Stappegoor"}
+    assert out["from"]["query"] == "Cinema"
+    assert out["to"]["query"] == "film"
+    assert out["options"][0]["legs"][0]["from"] == "Cinema"
+    assert out["maps_url"].startswith(
+        "https://www.google.com/maps/dir/51.440527%2C5.480802/Path%C3%A9%20Tilburg%20Stappegoor/"
+    )

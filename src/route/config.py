@@ -27,6 +27,11 @@ def google_key() -> str:
     return key
 
 
+def places_file() -> Path | None:
+    name = os.environ.get("ROUTE_PLACES_FILE", "").strip()
+    return Path(name) if name else None
+
+
 def limit() -> tuple[int, int]:
     """At most this many Google requests in this many days."""
     return (
